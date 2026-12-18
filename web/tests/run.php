@@ -21,8 +21,12 @@ check('safe name', Patients::isSafeName('Letters 2026'), true);
 check('traversal', Patients::isSafeName('..'), false);
 check('separator', Patients::isSafeName('a\\b'), false);
 check('device name', Patients::isSafeName('CON'), false);
-// PDF from a generated JPEG
-$im = imagecreatetruecolor(2480, 3508); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
+// PDF from a JPEG. Only the JPEG header is read, so a bare header is enough (no GD needed).
+$jpg = "\xFF\xD8"                                            // SOI
+     . "\xFF\xE0" . pack('n', 16) . "JFIF\0\x01\x01\x01" . pack('nn', 300, 300) . "\0\0"   // APP0
+     . "\xFF\xC0" . pack('n', 17) . "\x08" . pack('nn', 3508, 2480) . "\x03"                // SOF0 8-bit, h, w, 3 comps
+     . "\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+     . "\xFF\xD9";                                            // EOI
 check('jpeg info', PdfWriter::jpegInfo($jpg), ['w' => 2480, 'h' => 3508, 'c' => 3]);
 $pdf = PdfWriter::build([$jpg, $jpg], 300, 'T');
 check('pdf header', substr($pdf, 0, 8), '%PDF-1.4');

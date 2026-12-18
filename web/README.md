@@ -33,7 +33,7 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
 
 ## Requirements
 
-- IIS with PHP **8.1 or later** (FastCGI), extensions **curl** and **dom** (both normally on in the Windows PHP build; check `php -m`). GD is only needed by the fake scanner and tests.
+- IIS with PHP **8.1 or later** (FastCGI), extensions **curl** and **dom** (both normally on in the Windows PHP build; check `php -m`). GD is only needed by the fake scanner (tools/fake-escl.php).
 - The IIS server must reach the scanner over the network (HTTP port 80, or 443 for https) and the patient archive share.
 
 ## Installing on IIS
