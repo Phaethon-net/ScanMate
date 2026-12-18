@@ -16,6 +16,9 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
   <h1>ScanMate</h1>
   <div id="scanner" title="Scanner status"><span class="dot"></span><span id="scanner-text"><?= htmlspecialchars($cfg['scanner_name']) ?></span></div>
 </header>
+<?php if ($missing = scanmate_missing_extensions()): ?>
+<p class="warn"><?= htmlspecialchars(scanmate_extension_help($missing)) ?></p>
+<?php endif; ?>
 <?php if (!$cfg['configured']): ?>
 <p class="warn">ScanMate isn't set up yet: copy <code>config.sample.php</code> to <code>config.php</code> on the server and set the archive and scanner addresses.</p>
 <?php endif; ?>

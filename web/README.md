@@ -34,6 +34,7 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
 ## Requirements
 
 - IIS with PHP **8.1 or later** (FastCGI), extensions **curl** and **dom** (both normally on in the Windows PHP build; check `php -m`). GD is only needed by the fake scanner (tools/fake-escl.php).
+- IIS can use a different `php.ini` from the command line, so `php tests/run.php` passing doesn't prove the site has curl. If the page shows a yellow "missing the curl extension" banner, open the php.ini it names, remove the `;` in front of `extension=curl` (and `extension_dir = "ext"` if that is commented out), then recycle the site's application pool (or run `iisreset`).
 - The IIS server must reach the scanner over the network (HTTP port 80, or 443 for https) and the patient archive share.
 
 ## Installing on IIS

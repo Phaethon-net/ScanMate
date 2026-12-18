@@ -41,9 +41,12 @@ function with_scanner_lock(callable $fn): mixed
 }
 
 try {
+    if (($missing = scanmate_missing_extensions()) && $action !== 'config') {
+        throw new Problem(scanmate_extension_help($missing), 'setup');
+    }
     switch ($action) {
         case 'config':
-            reply(['ok' => true, 'configured' => $cfg['configured'], 'scanner' => $cfg['scanner_name'],
+            reply(['ok' => true, 'configured' => $cfg['configured'], 'setup_problem' => ($m = scanmate_missing_extensions()) ? scanmate_extension_help($m) : null, 'scanner' => $cfg['scanner_name'],
                    'source' => $cfg['source'], 'dpi' => $cfg['dpi'], 'colour' => $cfg['colour'], 'format' => $cfg['format']]);
 
         case 'patients':
