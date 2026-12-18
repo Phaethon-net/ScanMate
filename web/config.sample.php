@@ -7,12 +7,18 @@ return [
     // drive letters mapped in someone's login session. Example: '\\\\fileserver\\Patients'
     'archive_path' => 'C:\\ScanMateArchive',
 
-    // Scanner eSCL address. Brother: http://<scanner-ip>/eSCL  (or https://<ip>/eSCL)
-    'scanner_url' => 'http://192.168.1.50/eSCL',
+    // Scanners. Each one has a short id (the array key), a name shown on the page and its eSCL
+    // address. Brother: http://<scanner-ip>/eSCL (or https://<ip>/eSCL). The first is the default;
+    // each browser remembers the one last picked. Any of the scan settings below (source, duplex,
+    // dpi, colour, paper, jpeg_quality) can also be set per scanner to override them.
+    'scanners' => [
+        'j6540' => ['name' => 'Brother MFC-J6540DWE', 'url' => 'http://192.168.0.60/eSCL'],
+        'l2710' => ['name' => 'Brother MFC-L2710DW', 'url' => 'http://192.168.0.96/eSCL'],
+    ],
     // Brother's https port uses a self-signed certificate; leave false to accept it.
     'scanner_verify_tls' => false,
-    // A name shown on the page.
-    'scanner_name' => 'Brother MFC-J6540DWE',
+
+    // (Older single-scanner settings 'scanner_url' and 'scanner_name' still work if 'scanners' is not set.)
 
     // Scan settings
     'source' => 'Platen',       // 'Platen' (glass) or 'Feeder' (ADF: every sheet in one PDF)

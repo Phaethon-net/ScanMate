@@ -26,7 +26,7 @@ final class Jobs
     }
 
     /** @param list<string> $pages */
-    public static function create(string $patient, string $sub, array $pages, int $dpi): array
+    public static function create(string $patient, string $sub, array $pages, int $dpi, string $scanner = ''): array
     {
         self::cleanup();
         $token = bin2hex(random_bytes(16));
@@ -35,7 +35,7 @@ final class Jobs
             throw new Problem('ScanMate could not keep the scan in its work folder (' . scanmate_config()['work_dir'] . '). Check the web server can write there.', 'scan');
         }
         $job = ['token' => $token, 'patient' => $patient, 'subfolder' => $sub, 'dpi' => $dpi,
-                'pages' => 0, 'file' => null, 'saved_pages' => 0, 'created' => time()];
+                'scanner' => $scanner, 'pages' => 0, 'file' => null, 'saved_pages' => 0, 'created' => time()];
         return self::addPages($job, $pages);
     }
 

@@ -28,10 +28,10 @@ function job_reply(array $job): never
 }
 
 /** Only one scan at a time across all browsers: the scanner can't do two. */
-function with_scanner_lock(callable $fn): mixed
+function with_scanner_lock(string $scannerId, callable $fn): mixed
 {
     $cfg = scanmate_config();
-    $h = fopen($cfg['work_dir'] . DIRECTORY_SEPARATOR . 'scanner.lock', 'c');
+    $h = fopen($cfg['work_dir'] . DIRECTORY_SEPARATOR . 'scanner-' . md5($scannerId) . '.lock', 'c');
     $until = time() + 30;
     while (!flock($h, LOCK_EX | LOCK_NB)) {
         if (time() > $until) throw new Problem('Someone else is scanning right now. Wait for them to finish, then try again.', 'scan');
@@ -46,8 +46,10 @@ try {
     }
     switch ($action) {
         case 'config':
-            reply(['ok' => true, 'configured' => $cfg['configured'], 'setup_problem' => ($m = scanmate_missing_extensions()) ? scanmate_extension_help($m) : null, 'scanner' => $cfg['scanner_name'],
-                   'source' => $cfg['source'], 'dpi' => $cfg['dpi'], 'colour' => $cfg['colour'], 'format' => $cfg['format']]);
+            reply(['ok' => true, 'configured' => $cfg['configured'], 'setup_problem' => ($m = scanmate_missing_extensions()) ? scanmate_extension_help($m) : null, 'scanners' => array_map(fn($id) => (function ($c) {
+                       return ['id' => $c['scanner_id'], 'name' => $c['scanner_name'], 'source' => $c['source'], 'dpi' => $c['dpi'], 'colour' => $c['colour']];
+                   })(scanmate_scanner_config((string)$id)), array_keys(scanmate_scanners())),
+                   'format' => $cfg['format']]);
 
         case 'patients':
             reply(['ok' => true] + Patients::all($cfg['archive_path']));
@@ -60,7 +62,7 @@ try {
             reply(['ok' => true, 'name' => $name, 'subfolders' => Patients::subfolders($cfg['archive_path'], (string)$in['patient'])]);
 
         case 'status':
-            $e = new Escl($cfg);
+            $e = new Escl(scanmate_scanner_config((string)($_GET['scanner'] ?? '')));
             $caps = $e->capabilities();
             $st = $e->status();
             reply(['ok' => true, 'state' => $st['state'], 'adf' => $st['adf'], 'model' => $caps['make_model'],
@@ -71,12 +73,13 @@ try {
             $patient = (string)($in['patient'] ?? '');
             $sub = (string)($in['subfolder'] ?? '');
             Patients::subfolderPath($cfg['archive_path'], $patient, $sub);   // check before scanning
-            [$pages, $dpi] = with_scanner_lock(function () use ($cfg) {
-                $e = new Escl($cfg);
+            $sc = scanmate_scanner_config((string)($in['scanner'] ?? ''));
+            [$pages, $dpi] = with_scanner_lock($sc['scanner_id'], function () use ($sc) {
+                $e = new Escl($sc);
                 $p = $e->scan();
                 return [$p, $e->lastDpi];
             });
-            $job = Jobs::create($patient, $sub, $pages, $dpi);
+            $job = Jobs::create($patient, $sub, $pages, $dpi, $sc['scanner_id']);
             $job = Jobs::save($job);
             job_reply($job);
 
@@ -84,7 +87,9 @@ try {
             set_time_limit((int)$cfg['scan_timeout'] + 60);
             $job = Jobs::load((string)($in['token'] ?? ''));
             if ($cfg['format'] === 'jpg') throw new Problem('Extra pages need format pdf in config.php.');
-            $pages = with_scanner_lock(fn() => (new Escl($cfg))->scan());
+            // Same scanner as the first page, unless the page now asks for a different one.
+            $sc = scanmate_scanner_config((string)($in['scanner'] ?? $job['scanner'] ?? ''));
+            $pages = with_scanner_lock($sc['scanner_id'], fn() => (new Escl($sc))->scan());
             $job = Jobs::addPages($job, $pages);
             $job = Jobs::save($job);
             job_reply($job);

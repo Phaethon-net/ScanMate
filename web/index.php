@@ -14,7 +14,13 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
 <body>
 <header>
   <h1>ScanMate</h1>
-  <div id="scanner" title="Scanner status"><span class="dot"></span><span id="scanner-text"><?= htmlspecialchars($cfg['scanner_name']) ?></span></div>
+  <div id="scanner" title="Scanner status"><span class="dot"></span>
+    <label for="scanner-select" class="sr">Scanner</label>
+    <select id="scanner-select" aria-label="Scanner">
+<?php foreach (scanmate_scanners() as $id => $sc): ?>
+      <option value="<?= htmlspecialchars($id) ?>"><?= htmlspecialchars($sc['name']) ?></option>
+<?php endforeach; ?>
+    </select></div>
 </header>
 <?php if ($missing = scanmate_missing_extensions()): ?>
 <p class="warn"><?= htmlspecialchars(scanmate_extension_help($missing)) ?></p>
