@@ -201,7 +201,7 @@ public sealed class SettingsForm : Form
         _s.Source = (Source)_source.SelectedItem!;
         _s.Format = (OutputFormat)_format.SelectedItem!;
         _s.JpegQuality = (int)_quality.Value;
-        _s.FileNamePattern = string.IsNullOrWhiteSpace(_pattern.Text) ? "{date}_{time}" : _pattern.Text.Trim();
+        _s.FileNamePattern = string.IsNullOrWhiteSpace(_pattern.Text) ? AppSettings.DefaultPattern : _pattern.Text.Trim();
 
         try
         {

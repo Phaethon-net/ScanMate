@@ -21,6 +21,7 @@ public sealed class MainForm : Form
 
     // Step 2
     readonly ListBox _subfolderList = new() { Dock = DockStyle.Fill, IntegralHeight = false, Font = new Font("Segoe UI", 11f) };
+    readonly Button _newFolder = new() { Dock = DockStyle.Bottom, Text = "New folder...", Height = 36, Enabled = false };
 
     // Step 3/4
     readonly Label _destination = new() { Dock = DockStyle.Top, AutoSize = false, Height = 64, ForeColor = SystemColors.GrayText };
@@ -90,7 +91,7 @@ public sealed class MainForm : Form
         cols.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         cols.Controls.Add(Step("1. Find the patient", _patientList, _search, _patientCount), 0, 0);
-        cols.Controls.Add(Step("2. Choose the folder", _subfolderList), 1, 0);
+        cols.Controls.Add(Step("2. Choose the folder", _subfolderList, _newFolder), 1, 0);
 
         _actions.Controls.AddRange(new Control[] { _retry, _cancel, _addPage, _openFile, _openFolder });
         _go.FlatAppearance.BorderSize = 0;
@@ -154,6 +155,7 @@ public sealed class MainForm : Form
         _subfolderList.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { _go.Focus(); e.SuppressKeyPress = true; } };
         _subfolderList.DoubleClick += (_, _) => _go.Focus();
 
+        _newFolder.Click += (_, _) => CreateSubfolder();
         _go.Click += async (_, _) => await StartNewDocument();
         _retry.Click += async (_, _) => { if (_retryAction is not null) await _retryAction(); };
         _cancel.Click += (_, _) => _cts?.Cancel();
@@ -253,11 +255,64 @@ public sealed class MainForm : Form
         UpdateGoState();
     }
 
+    void CreateSubfolder()
+    {
+        if (_patientList.SelectedItem is not PatientFolder p) return;
+        var name = Prompt("New folder", $"Name of the new folder inside\n{p.FolderName}:", _settings.LastSubfolder);
+        if (name is null) return;
+        name = name.Trim().TrimEnd('.');
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
+        {
+            MessageBox.Show(this, "That isn't a valid folder name. Avoid \\ / : * ? \" < > |", "ScanMate", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var path = Path.Combine(p.FullPath, name);
+        try
+        {
+            if (Directory.Exists(path))
+                MessageBox.Show(this, $"{name} already exists - selecting it.", "ScanMate", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else
+            {
+                Directory.CreateDirectory(path);
+                Log.Write($"Created folder {path}");
+            }
+            LoadSubfolders();
+            var item = _subfolderList.Items.Cast<SubfolderItem>().FirstOrDefault(i => !i.IsRoot && i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (item is not null) _subfolderList.SelectedItem = item;
+            _go.Focus();
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Creating {path} failed: {ex}");
+            MessageBox.Show(this, $"Couldn't create the folder:\n{ex.Message}", "ScanMate", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    string? Prompt(string title, string label, string initial)
+    {
+        using var f = new Form
+        {
+            Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+            MinimizeBox = false, MaximizeBox = false, AutoScaleMode = AutoScaleMode.Dpi, Font = Font,
+            ClientSize = new Size(460, 150),
+        };
+        var lbl = new Label { Text = label, Left = 12, Top = 12, Width = 436, Height = 44 };
+        var box = new TextBox { Text = initial, Left = 12, Top = 60, Width = 436 };
+        var ok = new Button { Text = "Create", DialogResult = DialogResult.OK, Left = 262, Top = 100, Width = 90 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 358, Top = 100, Width = 90 };
+        f.Controls.AddRange(new Control[] { lbl, box, ok, cancel });
+        f.AcceptButton = ok;
+        f.CancelButton = cancel;
+        f.Shown += (_, _) => { box.Focus(); box.SelectAll(); };
+        return f.ShowDialog(this) == DialogResult.OK ? box.Text : null;
+    }
+
     void UpdateGoState()
     {
         var patient = _patientList.SelectedItem as PatientFolder;
         var sub = _subfolderList.SelectedItem as SubfolderItem;
         _go.Enabled = !_busy && patient is not null && sub is not null && _settings.HasScanner;
+        _newFolder.Enabled = !_busy && patient is not null;
         _go.BackColor = _go.Enabled ? Color.FromArgb(0, 120, 212) : Color.FromArgb(160, 160, 160);
         _destination.Text = patient is null ? "Pick a patient on the left."
             : sub is null ? $"{patient.Display}\nPick a folder."

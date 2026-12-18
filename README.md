@@ -3,10 +3,10 @@
 A portable Windows 11 app that scans a document from a flatbed scanner straight into the right patient folder.
 
 1. **Find the patient** - type part of the surname, forename or date of birth. Only folders named `SURNAMES_Forenames_dd-mm-yyyy` in the archive are listed.
-2. **Choose the folder** - pick a subfolder inside that patient's folder (the last one you used is pre-selected).
+2. **Choose the folder** - pick a subfolder inside that patient's folder (the last one you used is pre-selected), or press **New folder...** to create one.
 3. **Place the document face down, close the lid, press Go.**
 4. ScanMate shows **Saved** (green, with a preview) or a **Problem** (red, with a plain-English reason and a **Try again** button). If the scan worked but saving failed (for example the mapped drive dropped), Try again only re-saves; it doesn't re-scan.
-5. Type the next patient's name and repeat. For multi-page letters, press **Add another page to this document** after a page is saved, and the PDF is rewritten with the extra page. Or set *Scan from* to **Feeder** in Settings and load all the sheets in the document feeder: one Go scans them all into one PDF.
+5. The patient and folder stay selected, so Go again scans another document for the same patient. Type the next patient's name (or pick another folder) to move on. For multi-page letters, press **Add another page to this document** after a page is saved, and the PDF is rewritten with the extra page. Or set *Scan from* to **Feeder** in Settings and load all the sheets in the document feeder: one Go scans them all into one PDF.
 
 ScanMate is one `ScanMate.exe` (about 50 MB). It needs no install and no .NET runtime. Settings are kept in `ScanMate.settings.json` next to the exe (or in `%LOCALAPPDATA%\ScanMate` if that folder is read-only), and a troubleshooting log in `ScanMate.log` beside it.
 
@@ -28,7 +28,7 @@ ScanMate is one `ScanMate.exe` (about 50 MB). It needs no install and no .NET ru
 - **Scanner** - press *Find scanners* and pick yours.
 - **Scan from** - Glass (flatbed, one page per Go) or Feeder (every sheet in the ADF, one side only on the MFC-L2710DW).
 - **Resolution, Colour, Paper size, File type, JPEG quality.**
-- **File name** - pattern with `{date}` (yyyy-MM-dd), `{time}` (HHmmss), `{subfolder}`, `{patient}`. If a name is taken, `_2`, `_3` ... is added. Files are never overwritten.
+- **File name** - pattern with `{patient}` (the whole patient folder name), `{subfolder}`, `{date}` (yyyy-MM-dd), `{time}` (HHmmss). The default `{patient}_{subfolder}_{date}_{time}` gives e.g. `SMITH_Mary_01-02-1950_Letters_2026-12-18_141502.pdf`. If a name is taken, `_2`, `_3` ... is added. Files are never overwritten.
 
 ## Getting the exe
 
@@ -68,15 +68,16 @@ The first time Windows sees the exe, SmartScreen may say "Windows protected your
 | `src/ScanMate/PatientFolder.cs` | Parses `SURNAMES_Forenames_dd-mm-yyyy` and does the search |
 | `src/ScanMate/AppSettings.cs` | Settings file |
 
-## Defaults that are guesses (please confirm)
+## Defaults (confirmed by Ken, 2026-12-18)
 
-| Setting | Default | Why |
-|---|---|---|
-| File type | PDF | Opens anywhere and holds multi-page letters |
-| Colour | Greyscale | Small files, readable; switch to Colour for photos or coloured forms |
-| Resolution | 300 dpi | Standard for archiving text; 200 dpi halves the size |
-| Scan from | Glass | The workflow is "place on the glass, close the lid"; Feeder is available but untested on real paper |
-| Paper | A4 | UK date format in the folder names suggests UK paper |
-| File name | `{date}_{time}`, e.g. `2026-12-18_141502.pdf` | Unique and sorts by date |
-| Subfolders | Only existing subfolders are offered; ScanMate never creates folders | Avoids adding folders to the archive by mistake |
-| Patient folder naming | Leading ALL-CAPS parts are surnames, the rest are forenames, the last part is the date | Matches `SURNAMES_Forenames_dd-mm-yyyy` |
+| Setting | Default |
+|---|---|
+| File type | PDF |
+| Colour | Colour |
+| Resolution | 300 dpi |
+| Paper | A4 |
+| Scan from | Glass (Feeder available, untested on real paper) |
+| File name | `{patient}_{subfolder}_{date}_{time}` |
+| Subfolders | Existing ones listed; **New folder...** creates one |
+| After a save | Same patient and folder stay selected until you change them |
+| Patient folder naming | Leading ALL-CAPS parts are surnames, the rest are forenames, the last part is the date |

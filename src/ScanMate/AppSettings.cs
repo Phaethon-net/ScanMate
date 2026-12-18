@@ -23,7 +23,7 @@ public class AppSettings
 
     // Scan quality (defaults are guesses - see README "Open questions")
     public int Dpi { get; set; } = 300;
-    public ColourMode Colour { get; set; } = ColourMode.Greyscale;
+    public ColourMode Colour { get; set; } = ColourMode.Colour;
     public PaperSize Paper { get; set; } = PaperSize.A4;
     /// <summary>Glass (flatbed) by default; Feeder takes every sheet in the ADF as one document.</summary>
     public Source Source { get; set; } = Source.Glass;
@@ -34,7 +34,8 @@ public class AppSettings
     /// File name pattern without extension. Tokens: {date} yyyy-MM-dd, {time} HHmmss,
     /// {subfolder}, {patient} (the whole patient folder name).
     /// </summary>
-    public string FileNamePattern { get; set; } = "{date}_{time}";
+    public string FileNamePattern { get; set; } = DefaultPattern;
+    public const string DefaultPattern = "{patient}_{subfolder}_{date}_{time}";
 
     /// <summary>Subfolder name used last time; pre-selected for the next patient if it exists.</summary>
     public string LastSubfolder { get; set; } = "";

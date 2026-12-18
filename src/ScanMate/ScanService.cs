@@ -202,14 +202,16 @@ public sealed class ScanService : IDisposable
 
     public static string BuildBaseName(string pattern, DateTime when, string subfolder, string patientFolder)
     {
-        if (string.IsNullOrWhiteSpace(pattern)) pattern = "{date}_{time}";
+        if (string.IsNullOrWhiteSpace(pattern)) pattern = AppSettings.DefaultPattern;
         var name = pattern
             .Replace("{date}", when.ToString("yyyy-MM-dd"), StringComparison.OrdinalIgnoreCase)
             .Replace("{time}", when.ToString("HHmmss"), StringComparison.OrdinalIgnoreCase)
             .Replace("{subfolder}", subfolder, StringComparison.OrdinalIgnoreCase)
             .Replace("{patient}", patientFolder, StringComparison.OrdinalIgnoreCase);
         foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return name.Trim().TrimEnd('.');
+        // An empty token (e.g. no subfolder) must not leave doubled or dangling underscores.
+        while (name.Contains("__")) name = name.Replace("__", "_");
+        return name.Trim().Trim('_').TrimEnd('.');
     }
 
     public void Dispose() => _context.Dispose();
