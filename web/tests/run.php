@@ -9,6 +9,11 @@ function check(string $what, $got, $want): void {
     if ($got === $want) { echo "ok   $what\n"; return; }
     $fail++; echo "FAIL $what\n  got:  " . var_export($got, true) . "\n  want: " . var_export($want, true) . "\n";
 }
+// The app needs these. Note: IIS may use a different php.ini from the command line,
+// so the page itself also warns if they're missing there.
+echo 'php.ini: ' . (php_ini_loaded_file() ?: 'none') . "\n";
+check('curl extension loaded', function_exists('curl_init'), true);
+check('dom extension loaded', class_exists('DOMDocument'), true);
 check('simple', Patients::parse('SMITH_Mary_01-02-1950'), ['surnames' => 'SMITH', 'forenames' => 'Mary', 'dob' => '01-02-1950']);
 check('double names', Patients::parse('SMITH_JONES_Mary_Ann_03-04-1960'), ['surnames' => 'SMITH JONES', 'forenames' => 'Mary Ann', 'dob' => '03-04-1960']);
 check('apostrophe', Patients::parse("O'BRIEN_Sean_12-12-1980")['surnames'], "O'BRIEN");

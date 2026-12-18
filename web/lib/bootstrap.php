@@ -30,6 +30,23 @@ function scanmate_config(): array
     return $cfg;
 }
 
+/** PHP extensions the app needs that are missing in this PHP (the web server's PHP can differ from the command line's). */
+function scanmate_missing_extensions(): array
+{
+    $missing = [];
+    if (!function_exists('curl_init')) $missing[] = 'curl';
+    if (!class_exists('DOMDocument')) $missing[] = 'dom';
+    return $missing;
+}
+
+function scanmate_extension_help(array $missing): string
+{
+    $ini = php_ini_loaded_file() ?: '(no php.ini loaded - create one next to php-cgi.exe)';
+    $lines = implode(' and ', array_map(fn($e) => "extension=$e", $missing));
+    return 'PHP on this server is missing the ' . implode(' and ', $missing) . ' extension' . (count($missing) > 1 ? 's' : '')
+        . ". Turn on $lines in $ini, then recycle the IIS application pool.";
+}
+
 function scanmate_log(string $msg): void
 {
     $cfg = scanmate_config();
