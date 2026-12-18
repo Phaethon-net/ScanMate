@@ -7,7 +7,7 @@
     nfName: $('newfolder-name'), nfCancel: $('newfolder-cancel'), go: $('go'), placeHint: $('place-hint'),
     result: $('result'), rTitle: $('result-title'), rText: $('result-text'), previews: $('previews'),
     retry: $('retry'), retrySave: $('retry-save'), addPage: $('addpage'),
-    scanner: $('scanner'), scannerText: $('scanner-text'),
+    scanner: $('scanner'), scannerSel: $('scanner-select'),
   };
 
   let patients = [];      // [{id, surnames, forenames, dob}]
@@ -19,6 +19,7 @@
   let failedToken = null; // token of a scan that was made but not saved
   let busy = false;
   let config = {};
+  let scanner = null;     // selected scanner {id, name, source, ...}
 
   // ------------------------------------------------------------------ server calls
   async function api(action, body, params = {}) {
@@ -182,11 +183,11 @@
 
   els.go.addEventListener('click', () => {
     lastDoc = null;
-    run('scan', { patient, subfolder: folder }, 'Scanning...');
+    run('scan', { patient, subfolder: folder, scanner: scanner && scanner.id }, 'Scanning on ' + (scanner ? scanner.name : 'the scanner') + '...');
   });
   els.addPage.addEventListener('click', () => {
     if (!lastDoc) return;
-    run('addpage', { token: lastDoc.token }, 'Scanning the next page...');
+    run('addpage', { token: lastDoc.token, scanner: scanner && scanner.id }, 'Scanning the next page...');
   });
   els.retry.addEventListener('click', () => {
     if (els.retry.dataset.action === 'addpage' && lastDoc) els.addPage.click();
@@ -195,13 +196,16 @@
   els.retrySave.addEventListener('click', () => { if (failedToken) run('save', { token: failedToken }, 'Saving...'); });
 
   // ------------------------------------------------------------------ scanner status light
+  let statusSeq = 0;
   async function refreshStatus() {
-    const r = await api('status');
+    const seq = ++statusSeq;
+    const r = await api('status', null, { scanner: scanner ? scanner.id : '' });
+    if (seq !== statusSeq) return;   // scanner changed while we waited
     els.scanner.className = '';
     if (!r.ok) { els.scanner.classList.add('bad'); els.scanner.title = r.message; return; }
     const ready = r.state === 'Idle';
     els.scanner.classList.add(ready ? 'ok' : r.state === 'Processing' ? 'busy' : 'bad');
-    els.scanner.title = (r.model || config.scanner) + ': ' + r.state + (r.adf ? ' / feeder ' + r.adf.replace('ScannerAdf', '') : '');
+    els.scanner.title = (r.model || (scanner && scanner.name)) + ': ' + r.state + (r.adf ? ' / feeder ' + r.adf.replace('ScannerAdf', '') : '');
   }
 
   // ------------------------------------------------------------------ keyboard
@@ -234,20 +238,30 @@
     if (e.key === 'Escape') { closeNewFolder(); els.search.focus(); els.search.select(); }
     if (e.key === 'F5') { e.preventDefault(); loadPatients(); }
     // Typing a letter anywhere (outside inputs) jumps to search.
-    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
         && document.activeElement !== els.go && !e.target.closest('button')) {
       els.search.focus();
     }
   });
 
+  function selectScanner(id) {
+    scanner = ((config && config.scanners) || []).find((x) => x.id === id) || null;
+    if (!scanner) return;
+    els.scannerSel.value = scanner.id;
+    localStorage.setItem('scanmate.scanner', scanner.id);
+    els.placeHint.textContent = scanner.source === 'Feeder'
+      ? 'Load the pages face up in the document feeder of the ' + scanner.name + '.'
+      : 'Place the document face down on the glass of the ' + scanner.name + ' and close the lid.';
+  }
+
   // ------------------------------------------------------------------ start
   (async () => {
     config = await api('config');
-    if (config.ok) {
-      els.placeHint.textContent = config.source === 'Feeder'
-        ? 'Load the pages face up in the document feeder.'
-        : 'Place the document face down on the glass and close the lid.';
-    }
+    const list = (config.ok && config.scanners) || [];
+    const saved = localStorage.getItem('scanmate.scanner');
+    selectScanner((list.find((x) => x.id === saved) || list[0] || {}).id);
+    els.scannerSel.disabled = list.length < 2;
+    els.scannerSel.addEventListener('change', () => { selectScanner(els.scannerSel.value); refreshStatus(); });
     await loadPatients();
     refreshStatus();
     setInterval(() => { if (!busy) refreshStatus(); }, 30000);

@@ -40,7 +40,7 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
 ## Installing on IIS
 
 1. Copy the `web` folder to the server, e.g. `C:\inetpub\scanmate`, and add it as a site or application in IIS Manager.
-2. Copy `config.sample.php` to `config.php` and set at least `archive_path` and `scanner_url`.
+2. Copy `config.sample.php` to `config.php` and set at least `archive_path` and the `scanners` list.
 3. **Archive path: use a UNC path** such as `\\\\fileserver\\Patients` (doubled backslashes inside the PHP string). IIS runs as a service account that cannot see drive letters mapped at someone's desktop login, so `P:\Patients` will not work.
 4. **Give the site's account access to the archive** (read, write, create folders):
    - Domain: the default *ApplicationPoolIdentity* reaches network shares as the server's computer account (`DOMAIN\SERVERNAME$`). Grant that account Modify on the share and folder.
@@ -54,14 +54,21 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
 1. Find its IP address: on the touchscreen, *Settings > Network > WLAN/Wired LAN > TCP/IP*, or print a Network Configuration report. Give it a fixed IP (or a DHCP reservation) so the address in `config.php` keeps working.
 2. Check eSCL is on: open `http://<scanner-ip>/` in a browser (Web Based Management), log in, go to *Network > Network > Protocol* and make sure **AirPrint** (which includes AirPrint Scan / eSCL) is ticked (menu names may differ slightly by firmware).
 3. Check from the IIS server: open `http://<scanner-ip>/eSCL/ScannerCapabilities` in a browser **on the server**. You should see XML mentioning `ScannerCapabilities`. If only https works, use `https://<scanner-ip>/eSCL` (leave `scanner_verify_tls` false: Brother's certificate is self-signed).
-4. Set `scanner_url` to `http://<scanner-ip>/eSCL`.
+4. Add it to the `scanners` list in config.php with a short id, the name to show and its address:
+   ```php
+   'scanners' => [
+       'j6540' => ['name' => 'Brother MFC-J6540DWE', 'url' => 'http://192.168.0.60/eSCL'],
+       'l2710' => ['name' => 'Brother MFC-L2710DW', 'url' => 'http://192.168.0.96/eSCL'],
+   ],
+   ```
+   With more than one scanner the page shows a picker top right; each browser remembers its choice, and each scanner gets its own status light and one-at-a-time queue. Scan settings (`source`, `duplex`, `dpi`, `colour`, `paper`, `jpeg_quality`) can be added to a scanner's entry to override the defaults for that scanner only. The older single `scanner_url` / `scanner_name` settings still work if `scanners` isn't set.
 
 ## On-site test checklist
 
 Run these on the network with the MFC-J6540DWE. Each line notes what to look for; the log (`scanmate.log` in the work folder) shows every scanner request outcome.
 
 1. `php tests/run.php` on the server passes.
-2. The page loads, the dot top right turns **green**, and hovering it shows the scanner model and "Idle". (Red: scanner_url wrong or blocked; the tooltip says why.)
+2. The page loads, the dot top right turns **green**, and hovering it shows the scanner model and "Idle". (Red: scanner address wrong or blocked; the tooltip says why.)
 3. Patient list shows the archive's patients; the count says how many other folders were ignored. Search by surname, forename, and date `dd/mm/yyyy`.
 4. **Glass, one page**: scan a letter. Check the PDF opens, is the right way up, is A4 at 300 dpi colour, and the text is sharp. Note the file size per page.
 5. **Add another page**: PDF now has 2 pages, same file name.
@@ -83,7 +90,7 @@ Things that might need adjusting once it meets the real scanner, and where:
 
 ```
 php -S 127.0.0.1:8090 tools/fake-escl.php            # pretend scanner
-# config.php: 'scanner_url' => 'http://127.0.0.1:8090/eSCL'
+# config.php: 'scanners' => ['test' => ['name' => 'Fake', 'url' => 'http://127.0.0.1:8090/eSCL']]
 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t .   # the app (Linux/macOS; on Windows use IIS)
 ```
 

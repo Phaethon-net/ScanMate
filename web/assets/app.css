@@ -39,3 +39,6 @@ button.secondary { background: #fff; color: #1f3a5f; margin: 4px 6px 0 0; }
 .warn { margin: 12px 20px 0; padding: 10px; background: #fff4ce; border: 1px solid #f4b400; border-radius: 6px; }
 footer { padding: 0 20px 10px; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } body { height: auto; } .list { max-height: 40vh; } }
+#scanner select { font: inherit; color: #fff; background: #2b4b75; border: 1px solid #4a6a95; border-radius: 6px; padding: 4px 8px; }
+#scanner select:disabled { opacity: 1; appearance: none; border-color: transparent; background: transparent; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

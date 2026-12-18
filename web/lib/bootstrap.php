@@ -24,9 +24,44 @@ function scanmate_config(): array
     $user = is_file($file) ? require $file : [];
     $cfg = array_merge($defaults, is_array($user) ? $user : []);
     $cfg['configured'] = is_file($file);
+    // Scanner list: the user's 'scanners', else their single scanner_url, else the sample's list.
+    if (is_array($user) && isset($user['scanners']) && is_array($user['scanners'])) {
+        $cfg['scanners'] = $user['scanners'];
+    } elseif (is_array($user) && isset($user['scanner_url'])) {
+        $cfg['scanners'] = ['default' => ['name' => $user['scanner_name'] ?? 'Scanner', 'url' => $user['scanner_url']]];
+    }
     if (!$cfg['work_dir']) $cfg['work_dir'] = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'scanmate';
     if (!is_dir($cfg['work_dir'])) @mkdir($cfg['work_dir'], 0770, true);
     if (!$cfg['log_file']) $cfg['log_file'] = $cfg['work_dir'] . DIRECTORY_SEPARATOR . 'scanmate.log';
+    return $cfg;
+}
+
+/** @return array<string, array{name:string, url:string}> scanner id => settings */
+function scanmate_scanners(): array
+{
+    $out = [];
+    foreach (scanmate_config()['scanners'] ?? [] as $id => $sc) {
+        if (!is_array($sc) || empty($sc['url'])) continue;
+        $out[(string)$id] = ['name' => (string)($sc['name'] ?? $id)] + $sc;
+    }
+    return $out;
+}
+
+/** Config with the chosen scanner's address and any per-scanner overrides applied (unknown/empty id = first scanner). */
+function scanmate_scanner_config(?string $id): array
+{
+    $cfg = scanmate_config();
+    $all = scanmate_scanners();
+    if (!$all) throw new Problem('No scanners are set up. Add them under \'scanners\' in config.php.', 'setup');
+    if ($id === null || $id === '' || !isset($all[$id])) $id = array_key_first($all);
+    $sc = $all[$id];
+    foreach (['source', 'duplex', 'dpi', 'colour', 'paper', 'jpeg_quality', 'scanner_verify_tls', 'scan_timeout'] as $k) {
+        if (array_key_exists($k, $sc)) $cfg[$k] = $sc[$k];
+    }
+    if (array_key_exists('verify_tls', $sc)) $cfg['scanner_verify_tls'] = $sc['verify_tls'];
+    $cfg['scanner_id'] = $id;
+    $cfg['scanner_url'] = $sc['url'];
+    $cfg['scanner_name'] = $sc['name'];
     return $cfg;
 }
 

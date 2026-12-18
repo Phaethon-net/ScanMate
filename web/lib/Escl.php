@@ -56,7 +56,7 @@ final class Escl
             if ($no === CURLE_OPERATION_TIMEDOUT) {
                 throw new Problem('The scanner stopped responding part-way through. Check it is switched on and not showing an error, then try again.', 'scan');
             }
-            throw new Problem("Can't reach the scanner ({$this->cfg['scanner_name']}). Check it is switched on and connected to the network, and that scanner_url in config.php is right. ($err)", 'scan');
+            throw new Problem("Can't reach the scanner ({$this->cfg['scanner_name']}). Check it is switched on and connected to the network, and that its address in config.php is right. ($err)", 'scan');
         }
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
@@ -67,7 +67,7 @@ final class Escl
     {
         $doc = new DOMDocument();
         if ($body === '' || !@$doc->loadXML($body, LIBXML_NONET)) {
-            throw new Problem('The scanner sent a reply ScanMate could not understand. Is scanner_url pointing at the eSCL address (ending /eSCL)?', 'scan');
+            throw new Problem('The scanner sent a reply ScanMate could not understand. Does the scanner url in config.php point at its eSCL address (ending /eSCL)?', 'scan');
         }
         return new DOMXPath($doc);
     }
@@ -86,7 +86,7 @@ final class Escl
         if ($this->caps !== null) return $this->caps;
         $r = $this->request('GET', $this->base . '/ScannerCapabilities');
         if ($r['status'] !== 200) {
-            throw new Problem("The scanner answered but not as an eSCL scanner (HTTP {$r['status']}). Check scanner_url in config.php ends with /eSCL.", 'scan');
+            throw new Problem("The scanner answered but not as an eSCL scanner (HTTP {$r['status']}). Check the scanner url in config.php ends with /eSCL.", 'scan');
         }
         $x = self::xml($r['body']);
         $caps = [
@@ -212,7 +212,7 @@ final class Escl
 </scan:ScanSettings>
 XML;
 
-        scanmate_log("Scan start: $inputSource $mode {$dpi}dpi {$w}x{$h}" . ($duplex ? ' duplex' : ''));
+        scanmate_log("Scan start on {$cfg['scanner_name']}: $inputSource $mode {$dpi}dpi {$w}x{$h}" . ($duplex ? ' duplex' : ''));
         $job = $this->createJob($xml);
         try {
             $pages = [];
