@@ -1,0 +1,32 @@
+<?php
+// php tests/run.php   - quick checks that need no scanner or web server
+declare(strict_types=1);
+putenv('SCANMATE_CONFIG=' . sys_get_temp_dir() . '/none.php');
+require __DIR__ . '/../lib/bootstrap.php';
+$fail = 0;
+function check(string $what, $got, $want): void {
+    global $fail;
+    if ($got === $want) { echo "ok   $what\n"; return; }
+    $fail++; echo "FAIL $what\n  got:  " . var_export($got, true) . "\n  want: " . var_export($want, true) . "\n";
+}
+check('simple', Patients::parse('SMITH_Mary_01-02-1950'), ['surnames' => 'SMITH', 'forenames' => 'Mary', 'dob' => '01-02-1950']);
+check('double names', Patients::parse('SMITH_JONES_Mary_Ann_03-04-1960'), ['surnames' => 'SMITH JONES', 'forenames' => 'Mary Ann', 'dob' => '03-04-1960']);
+check('apostrophe', Patients::parse("O'BRIEN_Sean_12-12-1980")['surnames'], "O'BRIEN");
+check('accented caps', Patients::parse('ÉLODIE_Anne_01-01-2001')['surnames'], 'ÉLODIE');
+check('all caps', Patients::parse('SMITH_MARY_01-02-1950')['forenames'], 'MARY');
+check('surname not caps', Patients::parse('Smith_Mary_01-02-1950')['surnames'], 'Smith');
+check('bad date', Patients::parse('DOE_John_31-02-2000'), null);
+check('no date', Patients::parse('DOE_John'), null);
+check('safe name', Patients::isSafeName('Letters 2026'), true);
+check('traversal', Patients::isSafeName('..'), false);
+check('separator', Patients::isSafeName('a\\b'), false);
+check('device name', Patients::isSafeName('CON'), false);
+// PDF from a generated JPEG
+$im = imagecreatetruecolor(2480, 3508); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
+check('jpeg info', PdfWriter::jpegInfo($jpg), ['w' => 2480, 'h' => 3508, 'c' => 3]);
+$pdf = PdfWriter::build([$jpg, $jpg], 300, 'T');
+check('pdf header', substr($pdf, 0, 8), '%PDF-1.4');
+check('pdf A4 page', str_contains($pdf, '/MediaBox [0 0 595.2 841.92]'), true);
+check('pdf 2 pages', str_contains($pdf, '/Count 2'), true);
+echo $fail ? "\n$fail failed\n" : "\nall passed\n";
+exit($fail ? 1 : 0);

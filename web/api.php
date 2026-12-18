@@ -1,0 +1,109 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/lib/bootstrap.php';
+
+header('Cache-Control: no-store');
+$cfg = scanmate_config();
+$action = $_GET['action'] ?? '';
+$in = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    // Simple CSRF guard: browsers only send this header from our own page's fetch().
+    if (($_SERVER['HTTP_X_SCANMATE'] ?? '') !== '1') { http_response_code(403); exit; }
+}
+
+function reply(array $data, int $code = 200): never
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function job_reply(array $job): never
+{
+    reply(['ok' => true, 'token' => $job['token'], 'pages' => $job['pages'], 'file' => $job['file'],
+           'patient' => $job['patient'], 'subfolder' => $job['subfolder']]);
+}
+
+/** Only one scan at a time across all browsers: the scanner can't do two. */
+function with_scanner_lock(callable $fn): mixed
+{
+    $cfg = scanmate_config();
+    $h = fopen($cfg['work_dir'] . DIRECTORY_SEPARATOR . 'scanner.lock', 'c');
+    $until = time() + 30;
+    while (!flock($h, LOCK_EX | LOCK_NB)) {
+        if (time() > $until) throw new Problem('Someone else is scanning right now. Wait for them to finish, then try again.', 'scan');
+        usleep(500_000);
+    }
+    try { return $fn(); } finally { flock($h, LOCK_UN); fclose($h); }
+}
+
+try {
+    switch ($action) {
+        case 'config':
+            reply(['ok' => true, 'configured' => $cfg['configured'], 'scanner' => $cfg['scanner_name'],
+                   'source' => $cfg['source'], 'dpi' => $cfg['dpi'], 'colour' => $cfg['colour'], 'format' => $cfg['format']]);
+
+        case 'patients':
+            reply(['ok' => true] + Patients::all($cfg['archive_path']));
+
+        case 'subfolders':
+            reply(['ok' => true, 'subfolders' => Patients::subfolders($cfg['archive_path'], (string)($_GET['patient'] ?? ''))]);
+
+        case 'mkdir':
+            $name = Patients::createSubfolder($cfg['archive_path'], (string)($in['patient'] ?? ''), (string)($in['name'] ?? ''));
+            reply(['ok' => true, 'name' => $name, 'subfolders' => Patients::subfolders($cfg['archive_path'], (string)$in['patient'])]);
+
+        case 'status':
+            $e = new Escl($cfg);
+            $caps = $e->capabilities();
+            $st = $e->status();
+            reply(['ok' => true, 'state' => $st['state'], 'adf' => $st['adf'], 'model' => $caps['make_model'],
+                   'sources' => array_keys($caps['sources'])]);
+
+        case 'scan':
+            set_time_limit((int)$cfg['scan_timeout'] + 60);
+            $patient = (string)($in['patient'] ?? '');
+            $sub = (string)($in['subfolder'] ?? '');
+            Patients::subfolderPath($cfg['archive_path'], $patient, $sub);   // check before scanning
+            [$pages, $dpi] = with_scanner_lock(function () use ($cfg) {
+                $e = new Escl($cfg);
+                $p = $e->scan();
+                return [$p, $e->lastDpi];
+            });
+            $job = Jobs::create($patient, $sub, $pages, $dpi);
+            $job = Jobs::save($job);
+            job_reply($job);
+
+        case 'addpage':
+            set_time_limit((int)$cfg['scan_timeout'] + 60);
+            $job = Jobs::load((string)($in['token'] ?? ''));
+            if ($cfg['format'] === 'jpg') throw new Problem('Extra pages need format pdf in config.php.');
+            $pages = with_scanner_lock(fn() => (new Escl($cfg))->scan());
+            $job = Jobs::addPages($job, $pages);
+            $job = Jobs::save($job);
+            job_reply($job);
+
+        case 'save':   // retry a failed save without re-scanning
+            $job = Jobs::save(Jobs::load((string)($in['token'] ?? '')));
+            job_reply($job);
+
+        case 'page':   // preview image of a scanned page
+            $f = Jobs::page((string)($_GET['token'] ?? ''), (int)($_GET['n'] ?? 1));
+            header('Content-Type: image/jpeg');
+            header('Content-Length: ' . filesize($f));
+            readfile($f);
+            exit;
+
+        default:
+            reply(['ok' => false, 'message' => 'Unknown action'], 404);
+    }
+} catch (Problem $p) {
+    if ($p->stage !== 'input') scanmate_log("Problem ($p->stage): " . $p->getMessage());
+    reply(['ok' => false, 'stage' => $p->stage, 'message' => $p->getMessage(), 'token' => $p->token]);
+} catch (Throwable $t) {
+    scanmate_log('Error: ' . $t);
+    reply(['ok' => false, 'stage' => 'error', 'message' => 'Something went wrong inside ScanMate: ' . $t->getMessage()], 500);
+}

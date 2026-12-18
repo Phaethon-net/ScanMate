@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+$cfg = scanmate_config();
+$v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.css');
+?><!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScanMate</title>
+<link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
+</head>
+<body>
+<header>
+  <h1>ScanMate</h1>
+  <div id="scanner" title="Scanner status"><span class="dot"></span><span id="scanner-text"><?= htmlspecialchars($cfg['scanner_name']) ?></span></div>
+</header>
+<?php if (!$cfg['configured']): ?>
+<p class="warn">ScanMate isn't set up yet: copy <code>config.sample.php</code> to <code>config.php</code> on the server and set the archive and scanner addresses.</p>
+<?php endif; ?>
+<main>
+  <section id="col-patient">
+    <h2><span class="step">1</span> Patient</h2>
+    <input id="search" type="search" placeholder="Type surname, forename or date of birth" autocomplete="off" autofocus>
+    <ul id="patients" class="list" tabindex="0" role="listbox" aria-label="Patients"></ul>
+    <div id="patient-count" class="hint"></div>
+  </section>
+  <section id="col-folder">
+    <h2><span class="step">2</span> Folder</h2>
+    <div id="chosen-patient" class="hint">Choose a patient first.</div>
+    <ul id="folders" class="list" tabindex="0" role="listbox" aria-label="Folders"></ul>
+    <form id="newfolder" hidden>
+      <input id="newfolder-name" placeholder="New folder name" autocomplete="off">
+      <button type="submit">Create</button>
+      <button type="button" id="newfolder-cancel" class="plain">Cancel</button>
+    </form>
+    <button id="newfolder-btn" class="plain" disabled>New folder...</button>
+  </section>
+  <section id="col-go">
+    <h2><span class="step">3</span> Scan</h2>
+    <p class="hint" id="place-hint">Place the document face down on the glass and close the lid.</p>
+    <button id="go" disabled>Go</button>
+    <div id="result" hidden>
+      <div id="result-title"></div>
+      <div id="result-text"></div>
+      <div id="result-actions">
+        <button id="retry" class="secondary" hidden>Try again</button>
+        <button id="retry-save" class="secondary" hidden>Try saving again</button>
+        <button id="addpage" class="secondary" hidden>Add another page to this document</button>
+      </div>
+      <div id="previews"></div>
+    </div>
+  </section>
+</main>
+<footer class="hint">Keys: type to search, Enter moves on, Esc goes back to search, F5 reloads the patient list.</footer>
+<script src="assets/app.js?v=<?= $v ?>"></script>
+</body>
+</html>
