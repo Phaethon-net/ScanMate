@@ -1,0 +1,31 @@
+name: Build ScanMate.exe
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/ScanMate.Tests/ScanMate.Tests.csproj -c Release
+
+      - name: Publish single-file exe
+        run: dotnet publish src/ScanMate/ScanMate.csproj -c Release -o publish
+
+      - name: Upload ScanMate.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScanMate-exe
+          path: publish/ScanMate.exe
+          if-no-files-found: error
