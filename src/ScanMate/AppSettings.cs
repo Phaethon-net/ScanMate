@@ -6,6 +6,7 @@ namespace ScanMate;
 public enum OutputFormat { Pdf, Jpeg, Png }
 public enum ColourMode { Colour, Greyscale, BlackAndWhite }
 public enum PaperSize { A4, Letter }
+public enum Source { Glass, Feeder }
 
 /// <summary>
 /// All user settings. Stored as JSON next to the exe so the app stays portable;
@@ -24,6 +25,8 @@ public class AppSettings
     public int Dpi { get; set; } = 300;
     public ColourMode Colour { get; set; } = ColourMode.Greyscale;
     public PaperSize Paper { get; set; } = PaperSize.A4;
+    /// <summary>Glass (flatbed) by default; Feeder takes every sheet in the ADF as one document.</summary>
+    public Source Source { get; set; } = Source.Glass;
     public OutputFormat Format { get; set; } = OutputFormat.Pdf;
     public int JpegQuality { get; set; } = 85;
 

@@ -101,15 +101,27 @@ public sealed class MainForm : Form
         right.Controls.Add(Spacer());
         right.Controls.Add(_go);
         right.Controls.Add(_destination);
-        cols.Controls.Add(Step("3. Place the document face down, close the lid, press Go", right), 2, 0);
+        _step3 = Step("", right);
+        cols.Controls.Add(_step3, 2, 0);
+        UpdateStep3Title();
 
         Controls.Add(cols);
         Controls.Add(top);
     }
 
+    GroupBox? _step3;
+
+    void UpdateStep3Title()
+    {
+        if (_step3 is not null)
+            _step3.Text = _settings.Source == Source.Feeder
+                ? "3. Load the pages face up in the feeder, press Go"
+                : "3. Place the document face down, close the lid, press Go";
+    }
+
     static Control Spacer() => new Panel { Dock = DockStyle.Top, Height = 8 };
 
-    static Control Step(string title, Control fill, params Control[] extras)
+    static GroupBox Step(string title, Control fill, params Control[] extras)
     {
         var box = new GroupBox { Text = title, Dock = DockStyle.Fill, Padding = new Padding(8), Font = new Font("Segoe UI", 11f, FontStyle.Bold) };
         var inner = new Panel { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 10f) };
@@ -274,13 +286,14 @@ public sealed class MainForm : Form
         if (_docFolder is null || _docBaseName is null) return;
         SetBusy(true);
         _cts = new CancellationTokenSource();
-        ShowStatus(addingPage ? $"Scanning page {_pages.Count + 1}..." : "Scanning... please wait", Color.FromArgb(255, 244, 206));
+        ShowStatus(_settings.Source == Source.Feeder ? "Scanning from the document feeder... please wait"
+            : addingPage ? $"Scanning page {_pages.Count + 1}..." : "Scanning... please wait", Color.FromArgb(255, 244, 206));
         _cancel.Visible = true;
 
-        ProcessedImage page;
+        List<ProcessedImage> scanned;
         try
         {
-            page = await _scanner.ScanPage(_settings, _cts.Token);
+            scanned = await _scanner.ScanPages(_settings, _cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -296,8 +309,8 @@ public sealed class MainForm : Form
             return;
         }
 
-        _pages.Add(page);
-        ShowPreview(page);
+        _pages.AddRange(scanned);
+        ShowPreview(scanned[0]);
         await SaveCurrent();
     }
 
@@ -394,6 +407,7 @@ public sealed class MainForm : Form
     {
         using var dlg = new SettingsForm(_settings, _scanner);
         var ok = dlg.ShowDialog(this) == DialogResult.OK;
+        UpdateStep3Title();
         UpdateGoState();
         return ok;
     }

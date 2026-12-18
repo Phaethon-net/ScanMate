@@ -6,7 +6,7 @@ A portable Windows 11 app that scans a document from a flatbed scanner straight 
 2. **Choose the folder** - pick a subfolder inside that patient's folder (the last one you used is pre-selected).
 3. **Place the document face down, close the lid, press Go.**
 4. ScanMate shows **Saved** (green, with a preview) or a **Problem** (red, with a plain-English reason and a **Try again** button). If the scan worked but saving failed (for example the mapped drive dropped), Try again only re-saves; it doesn't re-scan.
-5. Type the next patient's name and repeat. For multi-page letters, press **Add another page to this document** after a page is saved, and the PDF is rewritten with the extra page.
+5. Type the next patient's name and repeat. For multi-page letters, press **Add another page to this document** after a page is saved, and the PDF is rewritten with the extra page. Or set *Scan from* to **Feeder** in Settings and load all the sheets in the document feeder: one Go scans them all into one PDF.
 
 ScanMate is one `ScanMate.exe` (about 50 MB). It needs no install and no .NET runtime. Settings are kept in `ScanMate.settings.json` next to the exe (or in `%LOCALAPPDATA%\ScanMate` if that folder is read-only), and a troubleshooting log in `ScanMate.log` beside it.
 
@@ -26,6 +26,7 @@ ScanMate is one `ScanMate.exe` (about 50 MB). It needs no install and no .NET ru
 - **Patient archive folder** - for example `P:\Patients` on the mapped drive.
 - **Connection** - *WIA* uses the Windows scanner driver (works for USB and for network scanners whose driver is installed). *eSCL / AirScan* talks to network scanners directly with no driver. Try WIA first.
 - **Scanner** - press *Find scanners* and pick yours.
+- **Scan from** - Glass (flatbed, one page per Go) or Feeder (every sheet in the ADF, one side only on the MFC-L2710DW).
 - **Resolution, Colour, Paper size, File type, JPEG quality.**
 - **File name** - pattern with `{date}` (yyyy-MM-dd), `{time}` (HHmmss), `{subfolder}`, `{patient}`. If a name is taken, `_2`, `_3` ... is added. Files are never overwritten.
 
@@ -44,6 +45,14 @@ Every push builds the exe on GitHub's Windows machines. Open the repository's **
 Run the tests with `dotnet test tests\ScanMate.Tests`. The tests and the build also run on Linux/macOS (`EnableWindowsTargeting` is on), though the exe only runs on Windows.
 
 The first time Windows sees the exe, SmartScreen may say "Windows protected your PC" because it isn't code-signed. Click *More info* then *Run anyway*.
+
+## Troubleshooting
+
+- **"Can't be found" / "offline"**: check `Get-PnpDevice -PresentOnly -Class Image` lists the scanner with status OK and the *Windows Image Acquisition* service (`StiSvc`) is running. If Windows renumbers the scanner (for example after replugging USB), ScanMate finds it again by name automatically.
+- **"Busy"**: only one program can scan at a time. Close Windows Scan, Brother iPrint&Scan or ControlCenter.
+- **Brother MFC-L2710DW on USB**: keep Windows' *Download drivers using Windows Ready Print* setting off (Settings > Bluetooth & devices > Printers & scanners). Turning it on switches the USB link to IPP-over-USB and the WIA scanner disappears.
+- The scan button on the scanner itself isn't used; start scans from ScanMate.
+- Details of every scan and error are written to `ScanMate.log` next to the exe.
 
 ## How it works
 
@@ -66,6 +75,7 @@ The first time Windows sees the exe, SmartScreen may say "Windows protected your
 | File type | PDF | Opens anywhere and holds multi-page letters |
 | Colour | Greyscale | Small files, readable; switch to Colour for photos or coloured forms |
 | Resolution | 300 dpi | Standard for archiving text; 200 dpi halves the size |
+| Scan from | Glass | The workflow is "place on the glass, close the lid"; Feeder is available but untested on real paper |
 | Paper | A4 | UK date format in the folder names suggests UK paper |
 | File name | `{date}_{time}`, e.g. `2026-12-18_141502.pdf` | Unique and sorts by date |
 | Subfolders | Only existing subfolders are offered; ScanMate never creates folders | Avoids adding folders to the archive by mistake |

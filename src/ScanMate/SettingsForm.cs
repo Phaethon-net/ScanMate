@@ -15,6 +15,7 @@ public sealed class SettingsForm : Form
     readonly Label _findStatus = new() { AutoSize = true, ForeColor = SystemColors.GrayText };
     readonly ComboBox _dpi = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
     readonly ComboBox _colour = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+    readonly ComboBox _source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     readonly ComboBox _paper = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
     readonly ComboBox _format = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     readonly NumericUpDown _quality = new() { Minimum = 30, Maximum = 100, Width = 80 };
@@ -35,7 +36,7 @@ public sealed class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(760, 520);
+        ClientSize = new Size(780, 600);
 
         var grid = new TableLayoutPanel
         {
@@ -63,7 +64,9 @@ public sealed class SettingsForm : Form
         foreach (var d in new[] { 150, 200, 300, 400, 600 }) _dpi.Items.Add(d);
         _colour.Items.AddRange(new object[] { ColourMode.Colour, ColourMode.Greyscale, ColourMode.BlackAndWhite });
         _paper.Items.AddRange(new object[] { PaperSize.A4, PaperSize.Letter });
+        _source.Items.AddRange(new object[] { Source.Glass, Source.Feeder });
         _format.Items.AddRange(new object[] { OutputFormat.Pdf, OutputFormat.Jpeg, OutputFormat.Png });
+        AddRow(grid, "Scan from", _source);
         AddRow(grid, "Resolution (dpi)", _dpi);
         AddRow(grid, "Colour", _colour);
         AddRow(grid, "Paper size", _paper);
@@ -105,6 +108,7 @@ public sealed class SettingsForm : Form
         _dpi.SelectedItem = _dpi.Items.Contains(_s.Dpi) ? _s.Dpi : 300;
         _colour.SelectedItem = _s.Colour;
         _paper.SelectedItem = _s.Paper;
+        _source.SelectedItem = _s.Source;
         _format.SelectedItem = _s.Format;
         _quality.Value = Math.Clamp(_s.JpegQuality, 30, 100);
         _pattern.Text = _s.FileNamePattern;
@@ -194,6 +198,7 @@ public sealed class SettingsForm : Form
         _s.Dpi = (int)_dpi.SelectedItem!;
         _s.Colour = (ColourMode)_colour.SelectedItem!;
         _s.Paper = (PaperSize)_paper.SelectedItem!;
+        _s.Source = (Source)_source.SelectedItem!;
         _s.Format = (OutputFormat)_format.SelectedItem!;
         _s.JpegQuality = (int)_quality.Value;
         _s.FileNamePattern = string.IsNullOrWhiteSpace(_pattern.Text) ? "{date}_{time}" : _pattern.Text.Trim();
