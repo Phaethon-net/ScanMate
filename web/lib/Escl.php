@@ -45,7 +45,11 @@ final class Escl
         ]);
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: text/xml']);
+            // application/xml, not text/xml: Brother (MFC-J6540DW, MFC-L2710DW) accept a
+            // text/xml ScanJobs POST with 201 but ignore the whole body and scan at their
+            // defaults (200 dpi colour, Letter-sized area), whatever resolution, colour or
+            // region was asked for. Both honour the same settings sent as application/xml.
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/xml']);
         }
         $res = curl_exec($ch);
         if ($res === false) {

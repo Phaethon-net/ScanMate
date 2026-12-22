@@ -83,6 +83,7 @@ Run these on the network with the MFC-J6540DWE. Each line notes what to look for
 
 Things that might need adjusting once it meets the real scanner, and where:
 - Brother sometimes reports its job URL with its own hostname; ScanMate always reuses the configured address (`Escl::resolve`).
+- Brother (MFC-J6540DW and MFC-L2710DW, tested) ignores the scan settings entirely if they are sent as `Content-Type: text/xml`. It still accepts the job, but scans at 200 dpi colour over a Letter-sized area. ScanMate sends `application/xml`, which both honour. PDF pages are sized from each JPEG's own dpi, so a scanner that delivers a different resolution from the one asked for still gives the right page size.
 - If scans come back cropped or with a margin, the scan region (A4 = 2480 x 3508 in 1/300 inch) is in `Escl::scan`.
 - If the scanner rejects the settings (HTTP 400/409), the log records the reply body; compare it with `/eSCL/ScannerCapabilities`.
 
