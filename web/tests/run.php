@@ -32,10 +32,26 @@ $jpg = "\xFF\xD8"                                            // SOI
      . "\xFF\xC0" . pack('n', 17) . "\x08" . pack('nn', 3508, 2480) . "\x03"                // SOF0 8-bit, h, w, 3 comps
      . "\x01\x22\x00\x02\x11\x01\x03\x11\x01"
      . "\xFF\xD9";                                            // EOI
-check('jpeg info', PdfWriter::jpegInfo($jpg), ['w' => 2480, 'h' => 3508, 'c' => 3]);
+check('jpeg info', PdfWriter::jpegInfo($jpg), ['w' => 2480, 'h' => 3508, 'c' => 3, 'dpi' => 300]);
 $pdf = PdfWriter::build([$jpg, $jpg], 300, 'T');
 check('pdf header', substr($pdf, 0, 8), '%PDF-1.4');
 check('pdf A4 page', str_contains($pdf, '/MediaBox [0 0 595.2 841.92]'), true);
 check('pdf 2 pages', str_contains($pdf, '/Count 2'), true);
+// A scanner that ignores the settings and sends 200 dpi (Brother did, with text/xml):
+// the page must come out at its real size from the JPEG's own dpi, not shrunk to 2/3.
+$jpg200 = "\xFF\xD8"
+     . "\xFF\xE0" . pack('n', 16) . "JFIF\0\x01\x01\x01" . pack('nn', 200, 200) . "\0\0"
+     . "\xFF\xC0" . pack('n', 17) . "\x08" . pack('nn', 2195, 1680) . "\x03"
+     . "\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+     . "\xFF\xD9";
+check('jpeg info 200 dpi', PdfWriter::jpegInfo($jpg200)['dpi'], 200);
+check('pdf page uses JPEG dpi, not asked-for dpi', str_contains(PdfWriter::build([$jpg200], 300), '/MediaBox [0 0 604.8 790.2]'), true);
+// No usable density (units 0 = aspect ratio only): fall back to the dpi asked for.
+$jpgNoDpi = str_replace("JFIF\0\x01\x01\x01" . pack('nn', 300, 300), "JFIF\0\x01\x01\x00" . pack('nn', 1, 1), $jpg);
+check('jpeg info no dpi', PdfWriter::jpegInfo($jpgNoDpi)['dpi'], null);
+check('pdf page falls back to asked-for dpi', str_contains(PdfWriter::build([$jpgNoDpi], 300), '/MediaBox [0 0 595.2 841.92]'), true);
+// Dots per centimetre (units 2): 118 dots/cm = 300 dpi.
+$jpgCm = str_replace("JFIF\0\x01\x01\x01" . pack('nn', 300, 300), "JFIF\0\x01\x01\x02" . pack('nn', 118, 118), $jpg);
+check('jpeg info dots/cm', PdfWriter::jpegInfo($jpgCm)['dpi'], 300);
 echo $fail ? "\n$fail failed\n" : "\nall passed\n";
 exit($fail ? 1 : 0);
