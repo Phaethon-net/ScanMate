@@ -26,7 +26,7 @@ final class Jobs
     }
 
     /** @param list<string> $pages */
-    public static function create(string $patient, string $sub, array $pages, int $dpi, string $scanner = ''): array
+    public static function create(string $patient, string $sub, array $pages, int $dpi, string $scanner = '', ?array $user = null): array
     {
         self::cleanup();
         $token = bin2hex(random_bytes(16));
@@ -35,7 +35,9 @@ final class Jobs
             throw new Problem('ScanMate could not keep the scan in its work folder (' . scanmate_config()['work_dir'] . '). Check the web server can write there.', 'scan');
         }
         $job = ['token' => $token, 'patient' => $patient, 'subfolder' => $sub, 'dpi' => $dpi,
-                'scanner' => $scanner, 'pages' => 0, 'file' => null, 'saved_pages' => 0, 'created' => time()];
+                'scanner' => $scanner, 'pages' => 0, 'file' => null, 'saved_pages' => 0, 'created' => time(),
+                // who scanned it: their full name goes in the PDF's Author field
+                'user' => $user['username'] ?? '', 'user_name' => $user['name'] ?? ''];
         return self::addPages($job, $pages);
     }
 
@@ -58,8 +60,13 @@ final class Jobs
         return $f;
     }
 
-    /** Writes the document into the patient's folder. Throws Problem(stage 'save') on failure. */
-    public static function save(array $job): array
+    /**
+     * Writes the document into the patient's folder and adds a line to the archive scan log.
+     * $user is whoever is saving now (for the log); the PDF's Author stays the person who
+     * scanned the first page. Throws Problem(stage 'save') on failure. A scan-log problem
+     * doesn't fail the save: it comes back as $job['warning'].
+     */
+    public static function save(array $job, ?array $user = null): array
     {
         $cfg = scanmate_config();
         try {
@@ -75,8 +82,9 @@ final class Jobs
         if (!$isPdf && count($jpegs) > 1) {
             throw new Problem('Several pages can only be saved as one PDF. Set format to pdf in config.php, or scan one page at a time.', 'save', $job['token']);
         }
-        $data = $isPdf ? PdfWriter::build($jpegs, (int)$job['dpi'], $job['patient'] . ' - ' . $job['subfolder']) : $jpegs[0];
+        $data = $isPdf ? PdfWriter::build($jpegs, (int)$job['dpi'], $job['patient'] . ' - ' . $job['subfolder'], (string)($job['user_name'] ?? '')) : $jpegs[0];
 
+        $firstSave = $job['file'] === null;
         $name = $job['file'];
         if ($name === null) {
             $base = Patients::cleanForFile(strtr($cfg['filename_pattern'], [
@@ -103,6 +111,15 @@ final class Jobs
         $job['saved_pages'] = $job['pages'];
         self::store($job);
         scanmate_log("Saved {$job['patient']}\\{$job['subfolder']}\\$name ({$job['pages']} page(s), " . strlen($data) . ' bytes)');
+
+        $who = $user ?? ['username' => $job['user'] ?? '', 'name' => $job['user_name'] ?? ''];
+        $scanners = scanmate_scanners();
+        $job['warning'] = scanmate_scan_log([
+            date('Y-m-d'), date('H:i:s'), $who['name'] ?? '', $who['username'] ?? '',
+            $firstSave ? 'Saved' : 'Pages added',
+            $job['patient'], $job['subfolder'], $name, $job['pages'],
+            $scanners[$job['scanner'] ?? '']['name'] ?? ($job['scanner'] ?? ''),
+        ]);
         return $job;
     }
 

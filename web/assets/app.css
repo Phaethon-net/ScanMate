@@ -3,6 +3,9 @@
 body { margin: 0; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; color: #1d1d1f; background: #f4f5f7; display: flex; flex-direction: column; height: 100vh; }
 header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: #1f3a5f; color: #fff; }
 header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+header #scanner { margin-left: auto; }
+#user { margin-left: 24px; font-size: 14px; white-space: nowrap; }
+#user a { color: #fff; }
 #scanner { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 #scanner .dot { width: 10px; height: 10px; border-radius: 50%; background: #999; }
 #scanner.ok .dot { background: #3ccf6e; } #scanner.busy .dot { background: #f4b400; } #scanner.bad .dot { background: #e5484d; }

@@ -1,6 +1,6 @@
 <?php
 // A pretend eSCL scanner for testing ScanMate Web without hardware.
-//   php -S 127.0.0.1:8090 tools/fake-escl.php
+//   php -d extension=gd -S 127.0.0.1:8090 tools/fake-escl.php   (needs GD for the page images)
 // Then set scanner_url to http://127.0.0.1:8090/eSCL.
 // Simulate faults by writing a word to <temp>/fake-escl/mode: busy | down | jam | loaded | empty | timeout | normal
 declare(strict_types=1);

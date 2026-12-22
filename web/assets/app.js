@@ -22,15 +22,46 @@
   let scanner = null;     // selected scanner {id, name, source, ...}
 
   // ------------------------------------------------------------------ server calls
-  async function api(action, body, params = {}) {
+  // Sign-in: every call is checked. Calls the page makes by itself (timers) are sent as
+  // "background" so they don't count as activity - an unattended page still times out.
+  // When the sign-in has ended (idle, time limit, signed out elsewhere) the server answers
+  // 401 and we go to the sign-in page, which brings the person back here afterwards.
+  let lastActive = Date.now();       // last call that counted as activity
+  const PING_MS = 5 * 60 * 1000;     // typing/clicking tells the server at most this often
+  let signingIn = false;
+
+  function goSignIn(reply) {
+    if (signingIn) return;
+    signingIn = true;
+    const u = new URL((reply && reply.login) || '/auth/login.php', location.href);
+    u.searchParams.set('r', location.pathname + location.search);
+    location.assign(u.href);
+  }
+
+  async function api(action, body, params = {}, { background = false } = {}) {
     const q = new URLSearchParams({ action, ...params });
-    const opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-ScanMate': '1' }, body: JSON.stringify(body) } : {};
+    const headers = background ? { 'X-Background': '1' } : {};
+    const opts = body
+      ? { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', 'X-ScanMate': '1' }, body: JSON.stringify(body) }
+      : { headers };
     let res;
     try { res = await fetch('api.php?' + q, opts); }
     catch { return { ok: false, stage: 'network', message: 'Lost contact with the ScanMate server. Check this computer is on the network, then try again.' }; }
+    if (res.status === 401) {
+      let j = null;
+      try { j = await res.json(); } catch { /* still sign in */ }
+      goSignIn(j);
+      return { ok: false, stage: 'auth', message: 'Your sign-in has ended. Taking you to the sign-in page...' };
+    }
+    if (!background) lastActive = Date.now();
     try { return await res.json(); }
     catch { return { ok: false, stage: 'error', message: 'The ScanMate server sent an unexpected reply (HTTP ' + res.status + ').' }; }
   }
+
+  // Typing or clicking counts as activity even when it needs nothing from the server.
+  ['keydown', 'pointerdown'].forEach((ev) => document.addEventListener(ev, () => {
+    if (Date.now() - lastActive > PING_MS) { lastActive = Date.now(); api('ping'); }
+  }, { capture: true, passive: true }));
 
   // ------------------------------------------------------------------ patients
   // Patient folders are added to the archive by other people and programs while
@@ -50,7 +81,7 @@
     lastLoadStart = Date.now();
     els.refresh.disabled = true;
     if (!quiet) els.count.textContent = 'Loading patients...';
-    const r = await api('patients');
+    const r = await api('patients', null, {}, { background: quiet });
     if (seq !== loadSeq) return;   // a newer load was started while we waited
     els.refresh.disabled = false;
     if (!r.ok) {
@@ -187,7 +218,8 @@
     if (r.ok) {
       failedToken = null;
       lastDoc = r;
-      alertResult('ok', 'Saved', r.file + (r.pages > 1 ? '  (' + r.pages + ' pages)' : '') + '\nin ' + r.patient + ' \\ ' + r.subfolder);
+      alertResult('ok', 'Saved', r.file + (r.pages > 1 ? '  (' + r.pages + ' pages)' : '') + '\nin ' + r.patient + ' \\ ' + r.subfolder
+        + (r.warning ? '\n\nNote: ' + r.warning + ' Please tell IT.' : ''));
       els.rText.style.whiteSpace = 'pre-line';
       if (config.format !== 'jpg') els.addPage.hidden = false;
       showPreviews(r.token, r.pages);
@@ -223,9 +255,9 @@
 
   // ------------------------------------------------------------------ scanner status light
   let statusSeq = 0;
-  async function refreshStatus() {
+  async function refreshStatus({ background = false } = {}) {
     const seq = ++statusSeq;
-    const r = await api('status', null, { scanner: scanner ? scanner.id : '' });
+    const r = await api('status', null, { scanner: scanner ? scanner.id : '' }, { background });
     if (seq !== statusSeq) return;   // scanner changed while we waited
     els.scanner.className = '';
     if (!r.ok) { els.scanner.classList.add('bad'); els.scanner.title = r.message; return; }
@@ -291,7 +323,7 @@
     els.refresh.addEventListener('click', () => loadPatients());
     await loadPatients();
     refreshStatus();
-    setInterval(() => { if (!busy) refreshStatus(); }, 30000);
+    setInterval(() => { if (!busy) refreshStatus({ background: true }); }, 30000);
     setInterval(() => { if (!busy && !document.hidden) loadPatients({ quiet: true }); }, AUTO_RELOAD_MS);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !busy && Date.now() - lastLoadStart > STALE_MS) loadPatients({ quiet: true });

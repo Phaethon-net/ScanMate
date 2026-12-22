@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 $cfg = scanmate_config();
+$user = scanmate_require_user(false);   // not signed in: off to the sign-in page, then back here
 $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.css');
 ?><!DOCTYPE html>
 <html lang="en-GB">
@@ -21,6 +22,9 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
       <option value="<?= htmlspecialchars($id) ?>"><?= htmlspecialchars($sc['name']) ?></option>
 <?php endforeach; ?>
     </select></div>
+<?php if ($user): ?>
+  <div id="user"><?= lec_auth_badge_html() ?></div>
+<?php endif; ?>
 </header>
 <?php if ($missing = scanmate_missing_extensions()): ?>
 <p class="warn"><?= htmlspecialchars(scanmate_extension_help($missing)) ?></p>

@@ -49,7 +49,15 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
    - Workgroup / no domain: set the application pool's **Identity** to a Windows user that has access to the share (Application Pools > the pool > Advanced Settings > Identity), or create a matching local user with the same name and password on both machines.
 5. **Work folder**: by default scans wait in the system temp folder under `scanmate\`. If you set `work_dir`, the pool account needs Modify there. The log is `scanmate.log` in that folder.
 6. **Timeouts**: a scan takes 10-60 s. In IIS Manager > server > *FastCGI Settings* > your php-cgi.exe > set **Activity Timeout** and **Request Timeout** to at least 180. The app raises PHP's own `max_execution_time` itself.
-7. **Who can use it**: the pages show patient names, so do not expose the site outside the practice network. Recommended: in IIS turn on **Windows Authentication** and turn off Anonymous for this site; then the log also records who scanned each document. Use https if the site is reached over Wi-Fi.
+7. **Who can use it**: the pages show patient names, so do not expose the site outside the practice network, and use https if the site is reached over Wi-Fi. Everyone signs in with **LecAuth**, the site-wide sign-in (github.com/Phaethon-net/LecAuth), set by `auth_guard` in `config.php`:
+   - The page sends anyone not signed in to the sign-in page. The API answers `401`, and the page then goes to the sign-in page and brings the person back afterwards.
+   - The page's own timers (status light, patient-list reloads) are sent as background requests, so a page left open still times out after LecAuth's idle limit. Typing or clicking counts as activity.
+   - `'auth_guard' => null` turns sign-in off (anyone can use it, nobody is recorded).
+8. **Who scanned what**: each saved document gets one line in the **scan log**: `ScanMate-log.csv` in the archive root (`scan_log` in `config.php`). Each line has the date, time, name, username, Saved or Pages added, patient, folder, file, pages and scanner.
+   - The file opens in Excel. Cells that Excel would read as a formula are kept as text.
+   - The PDF's *Author* property is the full name of the person who scanned it.
+   - `scanmate.log` also shows the username.
+   - If the scan log can't be written, the document is still saved, and the page shows a note asking to tell IT.
 
 ## Setting up the scanner (Brother MFC-J6540DWE)
 

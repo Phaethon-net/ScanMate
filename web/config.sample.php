@@ -42,4 +42,15 @@ return [
 
     // Log file (null = work_dir\scanmate.log)
     'log_file' => null,
+
+    // Sign-in: path to LecAuth's guard.php, the site-wide sign-in
+    // (github.com/Phaethon-net/LecAuth). Everyone must sign in before using ScanMate, and
+    // the scan log and PDFs record who scanned. null = no sign-in (anyone who can reach
+    // the page can use it, and nobody is recorded).
+    'auth_guard' => 'D:\\WebRoot\\auth\\lib\\guard.php',
+
+    // Scan log: a CSV in the archive root with one line per saved document - date, time,
+    // name and username of who saved it, patient, folder, file, pages, scanner.
+    // File name relative to archive_path; null = no scan log.
+    'scan_log' => 'ScanMate-log.csv',
 ];

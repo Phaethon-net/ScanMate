@@ -5,6 +5,7 @@ require __DIR__ . '/lib/bootstrap.php';
 
 header('Cache-Control: no-store');
 $cfg = scanmate_config();
+$user = scanmate_require_user(true);   // 401 JSON if not signed in (the page then goes to the sign-in page)
 $action = $_GET['action'] ?? '';
 $in = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -24,7 +25,7 @@ function reply(array $data, int $code = 200): never
 function job_reply(array $job): never
 {
     reply(['ok' => true, 'token' => $job['token'], 'pages' => $job['pages'], 'file' => $job['file'],
-           'patient' => $job['patient'], 'subfolder' => $job['subfolder']]);
+           'patient' => $job['patient'], 'subfolder' => $job['subfolder'], 'warning' => $job['warning'] ?? null]);
 }
 
 /** Only one scan at a time across all browsers: the scanner can't do two. */
@@ -45,6 +46,9 @@ try {
         throw new Problem(scanmate_extension_help($missing), 'setup');
     }
     switch ($action) {
+        case 'ping':   // the person is using the page (typing, clicking): keeps their sign-in alive
+            reply(['ok' => true]);
+
         case 'config':
             reply(['ok' => true, 'configured' => $cfg['configured'], 'setup_problem' => ($m = scanmate_missing_extensions()) ? scanmate_extension_help($m) : null, 'scanners' => array_map(fn($id) => (function ($c) {
                        return ['id' => $c['scanner_id'], 'name' => $c['scanner_name'], 'source' => $c['source'], 'dpi' => $c['dpi'], 'colour' => $c['colour']];
@@ -79,8 +83,8 @@ try {
                 $p = $e->scan();
                 return [$p, $e->lastDpi];
             });
-            $job = Jobs::create($patient, $sub, $pages, $dpi, $sc['scanner_id']);
-            $job = Jobs::save($job);
+            $job = Jobs::create($patient, $sub, $pages, $dpi, $sc['scanner_id'], $user);
+            $job = Jobs::save($job, $user);
             job_reply($job);
 
         case 'addpage':
@@ -91,11 +95,11 @@ try {
             $sc = scanmate_scanner_config((string)($in['scanner'] ?? $job['scanner'] ?? ''));
             $pages = with_scanner_lock($sc['scanner_id'], fn() => (new Escl($sc))->scan());
             $job = Jobs::addPages($job, $pages);
-            $job = Jobs::save($job);
+            $job = Jobs::save($job, $user);
             job_reply($job);
 
         case 'save':   // retry a failed save without re-scanning
-            $job = Jobs::save(Jobs::load((string)($in['token'] ?? '')));
+            $job = Jobs::save(Jobs::load((string)($in['token'] ?? '')), $user);
             job_reply($job);
 
         case 'page':   // preview image of a scanned page

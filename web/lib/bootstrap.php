@@ -82,10 +82,99 @@ function scanmate_extension_help(array $missing): string
         . ". Turn on $lines in $ini, then recycle the IIS application pool.";
 }
 
+// ------------------------------------------------------------------ sign-in (LecAuth)
+
+/**
+ * Requires a signed-in user via LecAuth (config 'auth_guard'), or stops the request:
+ * pages go to the sign-in page, API calls ($api) get a 401 JSON reply.
+ * Returns null when sign-in is turned off ('auth_guard' => null).
+ * Requests sent with "X-Background: 1" (the page's own timers) don't count as activity.
+ */
+function scanmate_require_user(bool $api): ?array
+{
+    $guard = scanmate_config()['auth_guard'] ?? null;
+    if (!$guard) return null;
+    if (!is_file($guard)) {
+        $msg = "ScanMate is set to require sign-in, but the sign-in component is missing ($guard). Check auth_guard in config.php.";
+        scanmate_log($msg);
+        http_response_code(500);
+        if ($api) {
+            header('Content-Type: application/json; charset=utf-8');
+            exit(json_encode(['ok' => false, 'stage' => 'setup', 'message' => $msg]));
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        exit($msg);
+    }
+    require_once $guard;
+    return lec_auth_require(['api' => $api]);
+}
+
+/** The signed-in user (username, name, ...) or null. */
+function scanmate_user(): ?array
+{
+    return function_exists('lec_auth_user') ? lec_auth_user() : null;
+}
+
+// ------------------------------------------------------------------ archive scan log
+
+/** One CSV line. Cells that Excel would treat as a formula are prefixed with ' so they stay text. */
+function scanmate_csv_line(array $cells): string
+{
+    $out = [];
+    foreach ($cells as $c) {
+        $c = preg_replace('/[\r\n]+/', ' ', (string)$c) ?? '';
+        if ($c !== '' && strpbrk($c[0], "=+-@\t") !== false) $c = "'" . $c;
+        $out[] = preg_match('/[",;]|^\s|\s$/', $c) ? '"' . str_replace('"', '""', $c) . '"' : $c;
+    }
+    return implode(',', $out) . "\r\n";
+}
+
+const SCANMATE_SCAN_LOG_HEADER = ['Date', 'Time', 'Name', 'Username', 'Action', 'Patient', 'Folder', 'File', 'Pages', 'Scanner'];
+
+/**
+ * Adds a line to the scan log in the archive (config 'scan_log', relative to archive_path).
+ * Returns an error message if it could not be written, else null. Never throws:
+ * the document is already saved by the time this runs.
+ */
+function scanmate_scan_log(array $row): ?string
+{
+    $cfg = scanmate_config();
+    if (empty($cfg['scan_log'])) return null;
+    return scanmate_scan_log_to(rtrim($cfg['archive_path'], '\\/') . DIRECTORY_SEPARATOR . $cfg['scan_log'], $row);
+}
+
+function scanmate_scan_log_to(string $file, array $row): ?string
+{
+    $ok = false;
+    $h = @fopen($file, 'a');
+    if ($h === false) {
+        $err = error_get_last()['message'] ?? 'cannot open';
+        scanmate_log("Scan log not written ($file): $err");
+        return 'The document was saved, but the scan log in the archive could not be updated.';
+    }
+    try {
+        flock($h, LOCK_EX);
+        clearstatcache(true, $file);
+        $text = (fstat($h)['size'] ?? 0) === 0 ? "\xEF\xBB\xBF" . scanmate_csv_line(SCANMATE_SCAN_LOG_HEADER) : '';
+        $text .= scanmate_csv_line($row);
+        $ok = fwrite($h, $text) === strlen($text);
+        fflush($h);
+    } finally {
+        flock($h, LOCK_UN);
+        fclose($h);
+    }
+    if (!$ok) {
+        scanmate_log("Scan log write incomplete ($file)");
+        return 'The document was saved, but the scan log in the archive could not be updated.';
+    }
+    return null;
+}
+
 function scanmate_log(string $msg): void
 {
     $cfg = scanmate_config();
-    $who = $_SERVER['AUTH_USER'] ?? $_SERVER['REMOTE_USER'] ?? '';
+    $u = scanmate_user();
+    $who = $u ? $u['username'] : ($_SERVER['AUTH_USER'] ?? $_SERVER['REMOTE_USER'] ?? '');
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli';
     @file_put_contents($cfg['log_file'], date('Y-m-d H:i:s') . " [$ip" . ($who ? " $who" : '') . "] $msg\r\n", FILE_APPEND | LOCK_EX);
 }
