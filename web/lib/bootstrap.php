@@ -140,12 +140,22 @@ function scanmate_scan_log(array $row): ?string
 {
     $cfg = scanmate_config();
     if (empty($cfg['scan_log'])) return null;
-    return scanmate_scan_log_to(rtrim($cfg['archive_path'], '\\/') . DIRECTORY_SEPARATOR . $cfg['scan_log'], $row);
+    return scanmate_scan_log_to(scanmate_scan_log_path($cfg), $row);
+}
+
+/** Full path of the scan log: as given if absolute, else relative to the archive (older configs). */
+function scanmate_scan_log_path(array $cfg): string
+{
+    $log = (string)$cfg['scan_log'];
+    if (preg_match('#^([A-Za-z]:[\\\\/]|[\\\\/])#', $log)) return $log;
+    return rtrim($cfg['archive_path'], '\\/') . DIRECTORY_SEPARATOR . $log;
 }
 
 function scanmate_scan_log_to(string $file, array $row): ?string
 {
     $ok = false;
+    $dir = dirname($file);
+    if (!is_dir($dir)) @mkdir($dir, 0770, true);
     $h = @fopen($file, 'a');
     if ($h === false) {
         $err = error_get_last()['message'] ?? 'cannot open';

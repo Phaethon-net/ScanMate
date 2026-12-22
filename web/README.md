@@ -53,7 +53,7 @@ Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-0
    - The page sends anyone not signed in to the sign-in page. The API answers `401`, and the page then goes to the sign-in page and brings the person back afterwards.
    - The page's own timers (status light, patient-list reloads) are sent as background requests, so a page left open still times out after LecAuth's idle limit. Typing or clicking counts as activity.
    - `'auth_guard' => null` turns sign-in off (anyone can use it, nobody is recorded).
-8. **Who scanned what**: each saved document gets one line in the **scan log**: `ScanMate-log.csv` in the archive root (`scan_log` in `config.php`). Each line has the date, time, name, username, Saved or Pages added, patient, folder, file, pages and scanner.
+8. **Who scanned what**: each saved document gets one line in the **scan log**: `C:\ProgramData\ScanMate\logs\ScanMate-log.csv` on the web server (`scan_log` in `config.php`). It is kept outside the web root and away from the patient records. The folder is created if missing, and the app pool account needs Modify on it. Each line has the date, time, name, username, Saved or Pages added, patient, folder, file, pages and scanner.
    - The file opens in Excel. Cells that Excel would read as a formula are kept as text.
    - The PDF's *Author* property is the full name of the person who scanned it.
    - `scanmate.log` also shows the username.

@@ -49,8 +49,10 @@ return [
     // the page can use it, and nobody is recorded).
     'auth_guard' => 'D:\\WebRoot\\auth\\lib\\guard.php',
 
-    // Scan log: a CSV in the archive root with one line per saved document - date, time,
-    // name and username of who saved it, patient, folder, file, pages, scanner.
-    // File name relative to archive_path; null = no scan log.
-    'scan_log' => 'ScanMate-log.csv',
+    // Scan log: a CSV with one line per saved document - date, time, name and username of
+    // who saved it, patient, folder, file, pages, scanner. Kept on the web server, outside
+    // the web root (it names patients); the folder is created if missing and the app pool
+    // needs Modify there. A plain file name (no folder) means the archive root.
+    // null = no scan log.
+    'scan_log' => 'C:\\ProgramData\\ScanMate\\logs\\ScanMate-log.csv',
 ];
