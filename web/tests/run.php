@@ -74,8 +74,14 @@ scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'log.csv', ['d', 't', 'Bob', 
 $logText = file_get_contents($arch . DIRECTORY_SEPARATOR . 'log.csv');
 check('scan log has BOM + header once', substr_count($logText, 'Date,Time,Name') === 1 && str_starts_with($logText, "\xEF\xBB\xBFDate,"), true);
 check('scan log lines', substr_count($logText, "\r\n"), 3);
-check('scan log unwritable reports problem', scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'no-such-dir' . DIRECTORY_SEPARATOR . 'log.csv', ['x']) !== null, true);
+check('scan log unwritable reports problem', scanmate_scan_log_to($arch, ['x']) !== null, true);   // a folder, not a file
+check('scan log folder created if missing', scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'log.csv', ['x']), null);
+unlink($arch . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'log.csv');
+rmdir($arch . DIRECTORY_SEPARATOR . 'logs');
 array_map('unlink', glob($arch . DIRECTORY_SEPARATOR . '*'));
 rmdir($arch);
+check('scan log absolute path kept', scanmate_scan_log_path(['scan_log' => 'C:\\ProgramData\\ScanMate\\logs\\x.csv', 'archive_path' => '\\\\nas\\a']), 'C:\\ProgramData\\ScanMate\\logs\\x.csv');
+check('scan log UNC path kept', scanmate_scan_log_path(['scan_log' => '\\\\srv\\logs\\x.csv', 'archive_path' => '\\\\nas\\a']), '\\\\srv\\logs\\x.csv');
+check('scan log plain name = archive root', scanmate_scan_log_path(['scan_log' => 'x.csv', 'archive_path' => '\\\\nas\\a\\']), '\\\\nas\\a' . DIRECTORY_SEPARATOR . 'x.csv');
 echo $fail ? "\n$fail failed\n" : "\nall passed\n";
 exit($fail ? 1 : 0);
