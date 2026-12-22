@@ -23,6 +23,8 @@ input { font: inherit; padding: 8px 10px; border: 1px solid #c4c7cc; border-radi
 button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #1f3a5f; background: #1f3a5f; color: #fff; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 button.plain { background: #fff; color: #1f3a5f; }
+button.small { padding: 3px 10px; font-size: 13px; }
+.list-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 button.secondary { background: #fff; color: #1f3a5f; margin: 4px 6px 0 0; }
 #newfolder { display: flex; gap: 6px; margin-bottom: 8px; }
 #newfolder input { flex: 1; }

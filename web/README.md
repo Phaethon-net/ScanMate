@@ -14,6 +14,8 @@ Built for the Brother MFC-J6540DWE on IIS + PHP. Not yet tested against the real
 
 Keys: type to search, Enter moves on (straight to folders when only one patient matches), arrows move in lists, Esc returns to search, F5 reloads the patient list.
 
+The patient list picks up folders added to the archive while the page is open: **Refresh** (under the list) or F5 reloads it, it reloads by itself every 2 minutes and when you come back to the tab, and a search that finds nothing reloads once before saying "No matching patients". The count under the list shows when it was last updated.
+
 Files are named `{patient}_{subfolder}_{date}_{time}.pdf`, e.g. `SMITH_Mary_01-02-1950_Letters_2026-12-18_141502.pdf`, with `_2`, `_3` added if a name is taken. Nothing is ever overwritten except when adding a page to the document just scanned. Default: colour, 300 dpi, A4, PDF.
 
 ## What's in here
