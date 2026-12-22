@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const els = {
-    search: $('search'), patients: $('patients'), count: $('patient-count'),
+    search: $('search'), patients: $('patients'), count: $('patient-count'), refresh: $('refresh-patients'),
     chosen: $('chosen-patient'), folders: $('folders'), nfBtn: $('newfolder-btn'), nfForm: $('newfolder'),
     nfName: $('newfolder-name'), nfCancel: $('newfolder-cancel'), go: $('go'), placeHint: $('place-hint'),
     result: $('result'), rTitle: $('result-title'), rText: $('result-text'), previews: $('previews'),
@@ -33,13 +33,36 @@
   }
 
   // ------------------------------------------------------------------ patients
-  async function loadPatients() {
-    els.count.textContent = 'Loading patients...';
+  // Patient folders are added to the archive by other people and programs while
+  // the page stays open, so the list is reloaded: on Refresh / F5, every couple
+  // of minutes, when the tab comes back into view, and once when a search finds
+  // nothing (the patient may have been added since the last load).
+  const AUTO_RELOAD_MS = 120000;     // background reload while the page is open
+  const STALE_MS = 30000;            // reload on returning to the tab if older than this
+  const NO_MATCH_RELOAD_MS = 15000;  // at most one "search found nothing" reload this often
+  let loadSeq = 0;
+  let lastLoadStart = 0;
+
+  // quiet: background reload - keep the current list and count on screen while
+  // loading, and keep the current list if the reload fails.
+  async function loadPatients({ quiet = false } = {}) {
+    const seq = ++loadSeq;
+    lastLoadStart = Date.now();
+    els.refresh.disabled = true;
+    if (!quiet) els.count.textContent = 'Loading patients...';
     const r = await api('patients');
-    if (!r.ok) { patients = []; render(); els.count.textContent = r.message; return; }
+    if (seq !== loadSeq) return;   // a newer load was started while we waited
+    els.refresh.disabled = false;
+    if (!r.ok) {
+      if (!quiet || !patients.length) { patients = []; filter(); }
+      els.count.textContent = (quiet && patients.length ? "Couldn't refresh the list: " : '') + r.message;
+      return;
+    }
     patients = r.patients;
     filter();
-    els.count.textContent = patients.length + ' patients' + (r.skipped ? ' (' + r.skipped + ' other folders ignored)' : '');
+    const t = new Date();
+    els.count.textContent = patients.length + ' patients' + (r.skipped ? ' (' + r.skipped + ' other folders ignored)' : '')
+      + ' - updated ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
   }
 
   function matches(p, terms) {
@@ -55,6 +78,9 @@
     const terms = els.search.value.split(/[\s,_]+/).filter(Boolean);
     shown = patients.filter((p) => matches(p, terms));
     renderPatients();
+    if (terms.length && !shown.length && patients.length && Date.now() - lastLoadStart > NO_MATCH_RELOAD_MS) {
+      loadPatients({ quiet: true });
+    }
   }
 
   function li(text, extra, selected, onClick) {
@@ -236,7 +262,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closeNewFolder(); els.search.focus(); els.search.select(); }
-    if (e.key === 'F5') { e.preventDefault(); loadPatients(); }
+    if (e.key === 'F5') { e.preventDefault(); loadPatients(); }   // Ctrl+F5 still reloads the whole page
     // Typing a letter anywhere (outside inputs) jumps to search.
     if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
         && document.activeElement !== els.go && !e.target.closest('button')) {
@@ -262,8 +288,13 @@
     selectScanner((list.find((x) => x.id === saved) || list[0] || {}).id);
     els.scannerSel.disabled = list.length < 2;
     els.scannerSel.addEventListener('change', () => { selectScanner(els.scannerSel.value); refreshStatus(); });
+    els.refresh.addEventListener('click', () => loadPatients());
     await loadPatients();
     refreshStatus();
     setInterval(() => { if (!busy) refreshStatus(); }, 30000);
+    setInterval(() => { if (!busy && !document.hidden) loadPatients({ quiet: true }); }, AUTO_RELOAD_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !busy && Date.now() - lastLoadStart > STALE_MS) loadPatients({ quiet: true });
+    });
   })();
 })();

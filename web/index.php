@@ -33,7 +33,10 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
     <h2><span class="step">1</span> Patient</h2>
     <input id="search" type="search" placeholder="Type surname, forename or date of birth" autocomplete="off" autofocus>
     <ul id="patients" class="list" tabindex="0" role="listbox" aria-label="Patients"></ul>
-    <div id="patient-count" class="hint"></div>
+    <div class="list-foot">
+      <span id="patient-count" class="hint"></span>
+      <button id="refresh-patients" class="plain small" type="button" title="Reload the patient list from the archive (F5)">Refresh</button>
+    </div>
   </section>
   <section id="col-folder">
     <h2><span class="step">2</span> Folder</h2>
@@ -62,7 +65,7 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
     </div>
   </section>
 </main>
-<footer class="hint">Keys: type to search, Enter moves on, Esc goes back to search, F5 reloads the patient list.</footer>
+<footer class="hint">Keys: type to search, Enter moves on, Esc goes back to search, F5 or Refresh reloads the patient list (it also reloads by itself every couple of minutes).</footer>
 <script src="assets/app.js?v=<?= $v ?>"></script>
 </body>
 </html>
