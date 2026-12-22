@@ -45,7 +45,7 @@ final class PdfWriter
      *                 its own (the scanner may not deliver what was asked for, and then the PDF
      *                 page would come out the wrong physical size).
      */
-    public static function build(array $jpegs, int $dpi, string $title = ''): string
+    public static function build(array $jpegs, int $dpi, string $title = '', string $author = ''): string
     {
         $objs = [];      // index => body (1-based object numbers)
         $kids = [];
@@ -67,7 +67,9 @@ final class PdfWriter
         }
         $objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
         $objs[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . "] /Count $n >>";
-        $objs[3] = '<< /Producer (ScanMate Web) /Title ' . self::str($title) . ' /CreationDate (D:' . date('YmdHis') . ') >>';
+        $objs[3] = '<< /Producer (ScanMate Web) /Title ' . self::str($title)
+                 . ($author !== '' ? ' /Author ' . self::str($author) : '')
+                 . ' /CreationDate (D:' . date('YmdHis') . ') >>';
         ksort($objs);
 
         $out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
@@ -84,9 +86,17 @@ final class PdfWriter
         return $out;
     }
 
-    private static function str(string $s): string
+    /** A PDF text string: plain ASCII as a literal, anything else (e.g. "Siân") as UTF-16 hex. */
+    public static function str(string $s): string
     {
-        $s = preg_replace('/[^\x20-\x7E]/', '?', $s) ?? '';
-        return '(' . strtr($s, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)']) . ')';
+        $s = preg_replace('/[\x00-\x1F\x7F]/', ' ', $s) ?? '';
+        if (preg_match('/^[\x20-\x7E]*$/', $s)) {
+            return '(' . strtr($s, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)']) . ')';
+        }
+        $utf16 = function_exists('iconv') ? @iconv('UTF-8', 'UTF-16BE//IGNORE', $s) : false;
+        if ($utf16 === false) {
+            return self::str(preg_replace('/[^\x20-\x7E]/', '?', $s) ?? '');
+        }
+        return '<FEFF' . strtoupper(bin2hex($utf16)) . '>';
     }
 }

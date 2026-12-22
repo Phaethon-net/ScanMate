@@ -53,5 +53,29 @@ check('pdf page falls back to asked-for dpi', str_contains(PdfWriter::build([$jp
 // Dots per centimetre (units 2): 118 dots/cm = 300 dpi.
 $jpgCm = str_replace("JFIF\0\x01\x01\x01" . pack('nn', 300, 300), "JFIF\0\x01\x01\x02" . pack('nn', 118, 118), $jpg);
 check('jpeg info dots/cm', PdfWriter::jpegInfo($jpgCm)['dpi'], 300);
+// Who scanned: the PDF's Author is the person's full name; accents survive (UTF-16 text string).
+$pdfA = PdfWriter::build([$jpg], 300, 'T', 'Jane Smith');
+check('pdf author', str_contains($pdfA, '/Author (Jane Smith)'), true);
+check('pdf no author when unknown', str_contains(PdfWriter::build([$jpg], 300, 'T'), '/Author'), false);
+check('pdf string ascii', PdfWriter::str('A (b) \\c'), '(A \\(b\\) \\\\c)');
+check('pdf string accents', PdfWriter::str('Siân'), '<FEFF0053006900E2006E>');
+check('pdf string control chars', PdfWriter::str("a\nb"), '(a b)');
+// Scan log CSV lines
+check('csv plain', scanmate_csv_line(['2026-12-22', 'Jane Smith', 'SMITH_Mary_01-02-1950', 2]), "2026-12-22,Jane Smith,SMITH_Mary_01-02-1950,2\r\n");
+check('csv quotes and commas', scanmate_csv_line(['a,b', 'say "hi"']), "\"a,b\",\"say \"\"hi\"\"\"\r\n");
+check('csv formula made text', scanmate_csv_line(['=HYPERLINK("x")', '+1', '@a', '-2']), "\"'=HYPERLINK(\"\"x\"\")\",'+1,'@a,'-2\r\n");
+check('csv newlines flattened', scanmate_csv_line(["a\r\nb"]), "a b\r\n");
+check('csv header', scanmate_csv_line(SCANMATE_SCAN_LOG_HEADER), "Date,Time,Name,Username,Action,Patient,Folder,File,Pages,Scanner\r\n");
+// Scan log file: BOM and header once, then one line per call.
+$arch = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'scanmate-test-' . bin2hex(random_bytes(4));
+mkdir($arch);
+check('scan log written', scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'log.csv', ['d', 't', 'Jane Smith', 'jsmith', 'Saved', 'P', 'F', 'x.pdf', 1, 'S']), null);
+scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'log.csv', ['d', 't', 'Bob', 'bob', 'Pages added', 'P', 'F', 'x.pdf', 2, 'S']);
+$logText = file_get_contents($arch . DIRECTORY_SEPARATOR . 'log.csv');
+check('scan log has BOM + header once', substr_count($logText, 'Date,Time,Name') === 1 && str_starts_with($logText, "\xEF\xBB\xBFDate,"), true);
+check('scan log lines', substr_count($logText, "\r\n"), 3);
+check('scan log unwritable reports problem', scanmate_scan_log_to($arch . DIRECTORY_SEPARATOR . 'no-such-dir' . DIRECTORY_SEPARATOR . 'log.csv', ['x']) !== null, true);
+array_map('unlink', glob($arch . DIRECTORY_SEPARATOR . '*'));
+rmdir($arch);
 echo $fail ? "\n$fail failed\n" : "\nall passed\n";
 exit($fail ? 1 : 0);
